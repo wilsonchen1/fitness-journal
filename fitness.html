@@ -60,7 +60,10 @@ footer{margin-top:12px;font-size:13px}#message{font-weight:600}#empty{padding:18
 <div id="bodyChart" class="body-list"></div>
 <p class="hint body-note">每个动作只归入一个部位，不重复计算。硬拉归为腿（臀腿后侧），也会训练背部。不同部位的容量不能直接代表训练刺激相同，安排训练时请结合组数、强度和恢复情况。</p>
 </section>
-<section><h2>当周明细</h2><div class="scroll"><table><thead><tr><th>日期</th><th>动作</th><th>部位</th><th>重量 (kg)</th><th>每组次数</th><th>组数</th><th>容量 (kg)</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty">这周还没有记录。</p></section>
+<section><div class="bar"><h2>当周明细</h2><div><button id="exportWeek" type="button">导出当周 CSV</button> <button id="exportAll" type="button">导出全部 CSV</button></div></div>
+<p class="hint">导出训练明细，可用 Excel 或 Numbers 打开。导出全部可用于留存历史记录。</p>
+<p id="exportMessage" class="hint" role="status"></p>
+<div class="scroll"><table><thead><tr><th>日期</th><th>动作</th><th>部位</th><th>重量 (kg)</th><th>每组次数</th><th>组数</th><th>容量 (kg)</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty">这周还没有记录。</p></section>
 <footer>记录保存在当前浏览器中。请使用同一浏览器打开同一位置的文件，清除浏览器数据可能会丢失记录。</footer>
 </main>
 <script>
@@ -101,6 +104,47 @@ function save(updated) {
   try {localStorage.setItem(key,JSON.stringify(updated)); records=updated; return true;}
   catch {$('message').textContent='保存失败，请检查浏览器存储空间与权限。'; return false;}
 }
+function csvCell(value) {
+  const text = String(value);
+  // Quote delimiters and prevent spreadsheet formula execution in text cells.
+  const safe = /^[\s]*[=+\-@]/.test(text) ? "'"+text : text;
+  return '"'+safe.replace(/"/g,'""')+'"';
+}
+function createCSV(entries) {
+  const rows = [['日期','所属周（周一）','动作','部位','重量 (kg)','每组次数','组数','总次数','容量 (kg)']];
+  const sorted = [...entries].sort((a,b)=>a.date.localeCompare(b.date));
+  for (const r of sorted) {
+    rows.push([r.date,monday(r.date),r.exercise,muscle[r.exercise],r.weight,r.reps,r.sets,r.reps*r.sets,Number(capacity(r).toFixed(2))]);
+  }
+  // UTF-8 BOM helps Excel recognize Chinese text; CRLF is the CSV row separator.
+  return '\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+function exportCSV(all) {
+  const entries = all ? records : records.filter(r=>monday(r.date)===week);
+  if (!entries.length) {
+    $('exportMessage').textContent=all?'还没有记录可导出。':'所选周没有记录可导出。';
+    return;
+  }
+  let url, link;
+  try {
+    const blob = new Blob([createCSV(entries)],{type:'text/csv;charset=utf-8'});
+    url = URL.createObjectURL(blob);
+    link = document.createElement('a');
+    link.href = url;
+    link.download = all ? `健身记录_全部_${iso(new Date())}.csv` : `健身记录_${week}_至_${shift(week,6)}.csv`;
+    document.body.append(link);
+    link.click();
+    $('exportMessage').textContent=`已发起下载，共 ${entries.length} 条记录。`;
+  } catch {
+    $('exportMessage').textContent='导出失败，请检查浏览器是否支持文件下载后重试。';
+  } finally {
+    if (link) link.remove();
+    // Leave time for the browser to start reading the download URL.
+    if (url) setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+}
+$('exportWeek').onclick=()=>exportCSV(false);
+$('exportAll').onclick=()=>exportCSV(true);
 function trend() {
   const series = records.filter(r => r.exercise === $('series').value);
   const points = Array.from({length:8},(_,i) => {
@@ -170,6 +214,7 @@ function render() {
   trend();
 }
 function view(day) {
+  $('exportMessage').textContent='';
   week=monday(day); $('date').value=day; $('message').textContent=''; render();
 }
 $('prev').onclick=()=>view(shift(week,-7));
