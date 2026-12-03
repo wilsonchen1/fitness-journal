@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>力量训练周记</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5ef;color:#203a33;font:16px/1.55 Inter,"PingFang SC",system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:36px 20px}
+header{background:#193d33;color:#fff;padding:24px 28px;border-top:6px solid #bde975}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,40px)}h2{font-size:21px}
+.bar,.metrics{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.bar{justify-content:space-between}
+nav{display:flex;gap:5px}button,select,input{font:inherit;border:1px solid #acbbb1;border-radius:5px;padding:8px 11px;background:white;color:#203a33;min-height:44px}
+button,select{cursor:pointer}button:hover{background:#edf5e6}:focus-visible{outline:3px solid #779a26;outline-offset:2px}
+.metrics{gap:36px;margin-top:18px}.metrics b{display:block;font-size:28px;color:#d5f29e;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(265px,2fr) minmax(0,3fr);gap:16px;margin:16px 0}
+section{background:#fff;padding:22px;border:1px solid #d6dfd5}form{display:grid;gap:12px;margin-top:14px}
+label{display:grid;gap:4px;font-size:14px}input,select{width:100%;min-width:0}
+.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.save{background:#245642;color:white;font-weight:650}.save:hover{background:#174533}
+small,.hint,footer{color:#51685c}.hint{margin-top:10px;font-size:14px}
+.bar select{width:auto}svg{width:100%;display:block;margin-top:15px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:10px 7px;border-bottom:1px solid #dce4db}th{font-size:13px;color:#52695c}
+footer{margin-top:12px;font-size:13px}#message{font-weight:600}#empty{padding:18px 0}
+.body-panel{margin-bottom:16px}.body-list{display:grid;gap:18px;margin-top:18px}
+.body-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.body-heading strong{font-size:18px}.body-heading span{font-variant-numeric:tabular-nums}
+.track{height:14px;background:#edf1e9;margin:6px 0;border-radius:3px;overflow:hidden}
+.fill{height:100%;background:#378351}.body-row:nth-child(2) .fill{background:#438b93}
+.body-row:nth-child(3) .fill{background:#b6842e}.body-row:nth-child(4) .fill{background:#717baa}
+.body-row small{display:block}.body-note{margin-top:18px;padding-top:12px;border-top:1px solid #dce4db}
+@media(max-width:720px){main{padding:12px}.grid{grid-template-columns:1fr}section,header{padding:16px}.metrics{gap:22px}}
+</style>
+<main>
+<header>
+  <div class="bar"><h1>力量训练周记</h1><nav aria-label="选择周"><button id="prev" aria-label="上一周">←</button><button id="now">回到本周</button><button id="next" aria-label="下一周">→</button></nav></div>
+  <p id="range"></p>
+  <div class="metrics"><div>周容量 · kg<b id="volume">0</b></div><div>总次数<b id="totalReps">0</b></div><div>总组数<b id="totalSets">0</b></div></div>
+</header>
+<div class="grid">
+<section><h2>记一笔训练</h2>
+<form id="entry">
+  <label>训练日期<input id="date" type="date" required></label>
+  <label>动作<select id="exercise"></select></label>
+  <div class="numbers">
+    <label>重量 (kg)<input id="weight" type="number" min="0" max="9999" step="0.01" placeholder="60" required></label>
+    <label>每组次数<input id="reps" type="number" min="1" max="9999" value="8" required></label>
+    <label>组数<input id="sets" type="number" min="1" max="9999" value="3" required></label>
+  </div>
+  <small id="tip"></small>
+  <button class="save">保存记录</button><span id="message" role="status"></span>
+</form></section>
+<section><div class="bar"><h2>重量趋势</h2><select id="series" aria-label="趋势图动作"></select></div>
+<p class="hint">截至所选周的最近 8 周，每点代表该周最高训练重量。</p>
+<svg id="chart" viewBox="0 0 480 205" role="img"></svg><p id="chartNote" class="hint"></p>
+</section></div>
+<section class="body-panel" aria-labelledby="body-title">
+<h2 id="body-title">当周各部位容量</h2>
+<p class="hint">胸 · 背 · 肩 · 腿，按动作主要训练部位汇总。最长的柱代表本周容量最多的部位。</p>
+<div id="bodyChart" class="body-list"></div>
+<p class="hint body-note">每个动作只归入一个部位，不重复计算。硬拉归为腿（臀腿后侧），也会训练背部。不同部位的容量不能直接代表训练刺激相同，安排训练时请结合组数、强度和恢复情况。</p>
+</section>
+<section><h2>当周明细</h2><div class="scroll"><table><thead><tr><th>日期</th><th>动作</th><th>部位</th><th>重量 (kg)</th><th>每组次数</th><th>组数</th><th>容量 (kg)</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty">这周还没有记录。</p></section>
+<footer>记录保存在当前浏览器中。请使用同一浏览器打开同一位置的文件，清除浏览器数据可能会丢失记录。</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const names = ['卧推','引体向上','深蹲','硬拉','实力推','坐姿划船','侧平举'];
+const bodyParts = ['胸','背','肩','腿'];
+const muscle = {'卧推':'胸','引体向上':'背','深蹲':'腿','硬拉':'腿','实力推':'肩','坐姿划船':'背','侧平举':'肩'};
+for (const name of names) {
+  $('exercise').add(new Option(`${name} · ${muscle[name]}`,name));
+  $('series').add(new Option(`${name} · ${muscle[name]}`,name));
+}
+const today = new Date();
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function shift(day, n) {
+  const d = new Date(day+'T12:00:00');
+  d.setDate(d.getDate()+n);
+  return iso(d);
+}
+function monday(day) {
+  return shift(day,-((new Date(day+'T12:00:00').getDay()+6)%7));
+}
+const format = n => n.toLocaleString('zh-CN',{maximumFractionDigits:2});
+const capacity = r => r.weight*r.reps*r.sets;
+const key = 'strength-week-journal-v1';
+let records = [], week = monday(iso(today));
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(saved) || !saved.every(r => r && names.includes(r.exercise) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(r.weight) &&
+      Number.isInteger(r.reps) && Number.isInteger(r.sets))) throw Error();
+  records = saved;
+} catch {
+  $('message').textContent='本地记录无法读取，请检查浏览器存储权限。';
+  $('entry').querySelector('button').disabled=true;
+}
+function save(updated) {
+  try {localStorage.setItem(key,JSON.stringify(updated)); records=updated; return true;}
+  catch {$('message').textContent='保存失败，请检查浏览器存储空间与权限。'; return false;}
+}
+function trend() {
+  const series = records.filter(r => r.exercise === $('series').value);
+  const points = Array.from({length:8},(_,i) => {
+    const date = shift(week,(i-7)*7);
+    const entries = series.filter(r => r.date>=date && r.date<shift(date,7));
+    return {date, value:entries.reduce((v,r)=>Math.max(v??0,r.weight),null)};
+  });
+  const ceiling = Math.max(1,...points.map(p=>p.value??0));
+  let svg='', previous=null;
+  for (const fraction of [0,0.5,1]) {
+    const y=161-126*fraction;
+    svg+=`<path d="M45 ${y}H460" stroke="#dbe4db"/><text x="39" y="${y+4}" text-anchor="end">${format(ceiling*fraction)}</text>`;
+  }
+  points.forEach(({date,value},i)=>{
+    const x=63+i*55;
+    svg+=`<text x="${x}" y="187" text-anchor="middle">${date.slice(5).replace('-','/')}</text>`;
+    if(value===null){previous=null;return;}
+    const y=161-126*value/ceiling;
+    if(previous) svg+=`<path d="M${previous.x} ${previous.y}L${x} ${y}" fill="none" stroke="#378351" stroke-width="3"/>`;
+    svg+=`<circle cx="${x}" cy="${y}" r="4" fill="#245642"/><text x="${x}" y="${y-10}" text-anchor="middle">${value}</text>`;
+    previous={x,y};
+  });
+  $('chart').innerHTML=`<g font-size="12" fill="#465b4e">${svg}</g>`;
+  const values=points.filter(p=>p.value!==null);
+  $('chart').setAttribute('aria-label',`${$('series').value}每周最高重量，${values.map(p=>p.date+' '+p.value+'公斤').join('，') || '暂无记录'}`);
+  $('chartNote').textContent=values.length?'单位 kg · 横轴为每周一的日期，空白表示该周无记录。':'这段时间还没有该动作的记录。保存一笔后，这里会出现第一个重量点。';
+}
+function bodySummary(current) {
+  const totals = bodyParts.map(part => {
+    const entries = current.filter(r => muscle[r.exercise] === part);
+    return {part, volume:entries.reduce((n,r)=>n+capacity(r),0), sets:entries.reduce((n,r)=>n+r.sets,0)};
+  });
+  const max = Math.max(1,...totals.map(t=>t.volume));
+  const total = totals.reduce((n,t)=>n+t.volume,0);
+  $('bodyChart').innerHTML=totals.map(t=>{
+    const exercises=names.filter(name=>muscle[name]===t.part).join('、');
+    const percent=total>0?`${format(t.volume/total*100)}%`:'—';
+    return `<div class="body-row">
+      <div class="body-heading"><strong>${t.part}</strong><span>${format(t.volume)} kg · ${format(t.sets)} 组 · 占比 ${percent}</span></div>
+      <div class="track" role="img" aria-label="${t.part}：容量 ${format(t.volume)} 公斤，${format(t.sets)} 组">
+        <div class="fill" style="width:${t.volume/max*100}%"></div>
+      </div><small>${exercises}${t.sets===0?' · 本周未练':''}</small>
+    </div>`;
+  }).join('');
+}
+function render() {
+  $('range').textContent=`${week} 至 ${shift(week,6)}`;
+  const current=records.filter(r=>monday(r.date)===week).sort((a,b)=>b.date.localeCompare(a.date));
+  $('volume').textContent=format(current.reduce((n,r)=>n+capacity(r),0));
+  $('totalReps').textContent=format(current.reduce((n,r)=>n+r.reps*r.sets,0));
+  $('totalSets').textContent=format(current.reduce((n,r)=>n+r.sets,0));
+  bodySummary(current);
+  $('rows').replaceChildren();
+  for(const r of current){
+    const row=$('rows').insertRow();
+    for(const v of [r.date.slice(5),r.exercise,muscle[r.exercise],r.weight,r.reps,r.sets,format(capacity(r))]) row.insertCell().textContent=v;
+    const btn=document.createElement('button');
+    btn.textContent='删除';
+    btn.onclick=()=>{
+      if(confirm(`删除 ${r.date} 的${r.exercise}记录？`) && save(records.filter(item=>item!==r))){
+        $('message').textContent='记录已删除。'; render();
+      }
+    };
+    row.insertCell().append(btn);
+  }
+  $('empty').hidden=!!current.length;
+  trend();
+}
+function view(day) {
+  week=monday(day); $('date').value=day; $('message').textContent=''; render();
+}
+$('prev').onclick=()=>view(shift(week,-7));
+$('next').onclick=()=>view(shift(week,7));
+$('now').onclick=()=>view(iso(new Date()));
+$('series').onchange=trend;
+function showTip(){
+  $('tip').textContent=$('exercise').value==='引体向上'?'引体向上填实际负荷：体重加额外负重，使用辅助时减去辅助重量。':'容量 = 重量 × 每组次数 × 组数。不同重量或次数请分开记。';
+}
+$('exercise').onchange=showTip;
+$('entry').onsubmit=e=>{
+  e.preventDefault();
+  const r={date:$('date').value, exercise:$('exercise').value, weight:$('weight').valueAsNumber, reps:$('reps').valueAsNumber, sets:$('sets').valueAsNumber};
+  if(save([...records,r])){
+    week=monday(r.date); $('series').value=r.exercise; render();
+    $('message').textContent=`已保存${r.exercise}，容量 ${format(capacity(r))} kg。`;
+  }
+};
+$('date').value=iso(today); showTip(); render();
+</script>
+</html>
